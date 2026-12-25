@@ -4,8 +4,8 @@
 		<TargetFrameworks>net10.0;net9.0;net8.0</TargetFrameworks>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
-		<Version>1.0.7</Version>
-		<PackageReleaseNotes>v1.0.7 - The library can be trimmed and compiled ahead of time (IsTrimmable, IsAotCompatible). No change in what it does. The 1.0.6 package carried DLLs of 1.0.6-rc.1 for .NET 8 and .NET 9; this one has the same code for all three.</PackageReleaseNotes>
+		<Version>1.0.8</Version>
+		<PackageReleaseNotes>v1.0.8 - The library can be trimmed and compiled ahead of time (IsTrimmable, IsAotCompatible). No change in what it does. The 1.0.6 package carried DLLs of 1.0.6-rc.1 for .NET 8 and .NET 9; this one has the same code for all three.</PackageReleaseNotes>
 		<IsTrimmable>true</IsTrimmable>
 		<IsAotCompatible>true</IsAotCompatible>
 		<!-- what a trimmed app would lose without a word ends the build -->
