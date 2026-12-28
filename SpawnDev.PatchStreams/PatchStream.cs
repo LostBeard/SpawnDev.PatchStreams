@@ -417,13 +417,13 @@ namespace SpawnDev.PatchStreams
             }
             var patch = new Patch(Id, newList, offset, size, changeOffset, deletedByteCount, insertedByteCount, affectedByteCount);
             var overwritePatchesCount = _Patches.Count - patchIndex;
-            var isLatestPatch = overwritePatchesCount == 0;
+            // the patches that can no longer be redone: collected before they are taken off the list
+            var overwrittenPatches = overwritePatchesCount <= 0 ? new List<Patch>() : _Patches.Skip(patchIndex).ToList();
             if (overwritePatchesCount > 0)
             {
                 // discard changed from the current patch index on
                 _Patches.RemoveRange(patchIndex, overwritePatchesCount);
             }
-            var overwrittenPatches = overwritePatchesCount <= 0 ? Enumerable.Empty<Patch>() : _Patches.Skip(patchIndex).ToList();
             _Patches.Add(patch);
             // the first patch is always marked as a restore point
             IEnumerable<ByteRange> affectedRegions;

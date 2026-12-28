@@ -17,8 +17,11 @@ public class PatchStreamRandomTests
     {
         var r = new Random(seed); var now = Bytes(r, r.Next(200)); var s = new PatchStream(new MemoryStream(now.ToArray())); var log = new List<string>();
         var history = new List<(string Id, byte[] Data)> { (s.PatchId, now) }; var kept = new List<(PatchStream Stream, byte[] Data, int Step)>(); int place = 0;
+        // what a stream says about a change: which bytes may differ now, and which steps can no longer be redone
+        var said = new List<(List<ByteRange> Regions, List<string> Discarded)>(); void Heard(PatchStream _, IEnumerable<Patch> discarded, IEnumerable<ByteRange> regions) => said.Add((regions.ToList(), discarded.Select(p => p.Id).ToList())); s.OnChanged += Heard;
         for (int step = 0; step < 120; step++)
         {
+            said.Clear(); var was = now; var stream = s; List<string> couldBeRedone = history.Skip(place + 1).Select(h => h.Id).ToList();
             int at = r.Next(now.Length + 1), size = r.Next(now.Length - at + 1), what = r.Next(14); if (r.Next(3) > 0) size = Math.Min(size, r.Next(20)); var add = Bytes(r, r.Next(4) == 0 ? 0 : r.Next(30)); var before = s.PatchId; byte[] want = now; long position = -1; log.Add($"{what}({at},{size},{add.Length})");
             void Same(byte[] a, byte[] b, string of) { if (!a.AsSpan().SequenceEqual(b)) Assert.Fail($"seed {seed}, step {step}, {of}: {a.Length} bytes, wanted {b.Length}; the last: {string.Join(" ", log.TakeLast(6))}"); }
             try
@@ -42,6 +45,16 @@ public class PatchStreamRandomTests
                 if (position >= 0) Assert.That(s.Position, Is.EqualTo(position), $"seed {seed}, step {step}: position after {log[^1]}");
             }
             catch (Exception e) when (e is not (AssertionException or MultipleAssertException)) { Assert.Fail($"seed {seed}, step {step}, {log[^1]} on {now.Length} bytes: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains("PatchStream."))?.Trim()}"); }
+            if (stream != s) { stream.OnChanged -= Heard; s.OnChanged += Heard; }
+            else if (s.PatchId == before) Assert.That(said, Is.Empty, $"seed {seed}, step {step}: nothing changed");
+            else
+            {
+                Assert.That(said, Has.Count.EqualTo(1), $"seed {seed}, step {step}, {log[^1]}: one change, said once"); var regions = said[0].Regions; int longest = Math.Max(was.Length, want.Length);
+                for (int i = 0; i < longest; i++) if ((i >= was.Length || i >= want.Length || was[i] != want[i]) && !regions.Any(x => i >= x.Start && i < x.EndPos)) Assert.Fail($"seed {seed}, step {step}, {log[^1]}: byte {i} is another one, and the regions are {string.Join(" ", regions.Select(x => $"{x.Start}-{x.EndPos}"))}; {was.Length} bytes before, {want.Length} now");
+                for (int i = 1; i < regions.Count; i++) Assert.That(regions[i].Start, Is.GreaterThanOrEqualTo(regions[i - 1].EndPos), "in order, and none over another");
+                if (what == 3) Assert.That((regions[0].Start, regions[0].Size), Is.EqualTo(((long)at, (long)add.Length)), $"seed {seed}, step {step}: a write says no more than what it wrote");
+                Assert.That(said[0].Discarded, Is.EqualTo(what is 9 or 10 ? [] : couldBeRedone), $"seed {seed}, step {step}, {log[^1]}: the steps that are gone");
+            }
             if (s.PatchId != before && what < 9) { history.RemoveRange(place + 1, history.Count - place - 1); history.Add((s.PatchId, want)); place++; }      // an edit after an undo ends what could be redone
             now = want; Same(All(s), now, log[^1]);
             foreach (var k in kept.TakeLast(6)) Same(All(k.Stream), k.Data, $"a slice or snapshot of step {k.Step}");      // later edits do not reach it
